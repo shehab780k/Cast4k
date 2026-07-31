@@ -48,17 +48,41 @@ jobs:
       - name: Make gradlew executable (if present)
         run: chmod +x ./gradlew || true
 
-      - name: Build Debug APK (use gradlew if present, otherwise install gradle)
+      - name: Install Gradle via SDKMAN (if gradlew missing)
+        run: |
+          if [ ! -x "./gradlew" ]; then
+            curl -s "https://get.sdkman.io" | bash
+            source "$HOME/.sdkman/bin/sdkman-init.sh"
+            sdk install gradle 8.4
+          fi
+
+      - name: Diagnostics — environment and file listing
+        run: |
+          java -version || true
+          echo "RUNNER_TEMP=$RUNNER_TEMP"
+          echo "PWD=$(pwd)"
+          echo "List root files:"
+          ls -la
+          echo "List app dir:"
+          ls -la app || true
+          echo "Show gradle wrapper files if exist:"
+          ls -la gradle || true
+          ls -la gradle/wrapper || true
+          test -x ./gradlew && echo "gradlew exists and executable" || echo "no gradlew"
+          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            echo "gradle-wrapper properties:"
+            sed -n '1,120p' gradle/wrapper/gradle-wrapper.properties
+          fi
+
+      - name: Build Debug APK (use gradlew if present)
         run: |
           set -e
           if [ -x "./gradlew" ]; then
-            echo "Found gradlew, using wrapper"
-            ./gradlew -Pandroid.sdk.path=$RUNNER_TEMP/android-sdk assembleDebug --no-daemon --stacktrace
+            echo "Using wrapper"
+            ./gradlew -Pandroid.sdk.path=$RUNNER_TEMP/android-sdk assembleDebug --no-daemon --stacktrace --info
           else
-            echo "gradlew not found — installing gradle via apt"
-            sudo apt-get update
-            sudo apt-get install -y gradle
-            gradle -Pandroid.sdk.path=$RUNNER_TEMP/android-sdk assembleDebug --no-daemon --stacktrace
+            echo "Using system gradle"
+            gradle -Pandroid.sdk.path=$RUNNER_TEMP/android-sdk assembleDebug --no-daemon --stacktrace --info
           fi
 
       - name: Upload APK artifact
