@@ -1,0 +1,6 @@
+{
+  "name": "Cast4K Sports",
+  "description": "تطبيق البث المباشر للمباريات والقنوات الرياضية والأخبار العاجلة مع مشغل متطور ودعم Android TV",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
