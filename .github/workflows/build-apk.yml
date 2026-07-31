@@ -1,39 +1,56 @@
-  - name: Set up JDK 17
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: 17
+name: Build APK
 
-  - name: Install Android command-line tools
-    run: |
-      set -e
-      SDK_ROOT=${{ env.ANDROID_SDK_ROOT }}
-      mkdir -p "$SDK_ROOT"
-      curl -sSfLo cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
-      unzip -q cmdline-tools.zip -d "$SDK_ROOT"
-      mkdir -p "$SDK_ROOT/cmdline-tools/latest"
-      mv "$SDK_ROOT/cmdline-tools"/* "$SDK_ROOT/cmdline-tools/latest/" || true
-      rm cmdline-tools.zip
+on:
+  push:
+    branches:
+      - unpack-zip
+  workflow_dispatch: {}
 
-  - name: Install SDK platforms and build-tools
-    run: |
-      set -e
-      SDK_ROOT=${{ env.ANDROID_SDK_ROOT }}
-      yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
 
-  - name: Accept licenses
-    run: |
-      SDK_ROOT=${{ env.ANDROID_SDK_ROOT }}
-      yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses || true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Make gradlew executable
-    run: chmod +x ./gradlew || true
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-  - name: Build Debug APK
-    run: ./gradlew -Pandroid.sdk.path=${{ env.ANDROID_SDK_ROOT }} assembleDebug --no-daemon --stacktrace
+      - name: Install Android command-line tools
+        run: |
+          set -e
+          SDK_ROOT=${{ env.ANDROID_SDK_ROOT }}
+          curl -sSfLo cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
+          unzip -q cmdline-tools.zip -d "$SDK_ROOT/temp_tools"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/temp_tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          rm -rf "$SDK_ROOT/temp_tools" cmdline-tools.zip
 
-  - name: Upload APK artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: app-debug-apk
-      path: app/build/outputs/apk/debug/*.apk
+      - name: Install SDK platforms and build-tools
+        run: |
+          set -e
+          SDK_ROOT=${{ env.ANDROID_SDK_ROOT }}
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Accept licenses
+        run: |
+          SDK_ROOT=${{ env.ANDROID_SDK_ROOT }}
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses || true
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew || true
+
+      - name: Build Debug APK
+        run: ./gradlew -Pandroid.sdk.path=${{ env.ANDROID_SDK_ROOT }} assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
